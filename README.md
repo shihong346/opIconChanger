@@ -1,5 +1,7 @@
 # ColorOS 图标工坊
 
+当前发布版本：**v1.2-beta**（包名 `io.github.colorosiconworkshop`）。
+
 一个针对 OnePlus / ColorOS 桌面的 LSPosed 模块，用来为已安装应用替换桌面图标。
 
 ## 适配环境

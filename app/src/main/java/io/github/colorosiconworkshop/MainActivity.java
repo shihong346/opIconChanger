@@ -39,9 +39,6 @@ public final class MainActivity extends Activity {
   private static final int PICK_ICON = 41;
   private static final int CROP_ICON = 42;
   private static final int ICON_SIZE = 512;
-  private static final int CONTENT_SIZE = 451;
-  private static final int ICON_MARGIN = (ICON_SIZE - CONTENT_SIZE) / 2;
-  private static final float ICON_RADIUS = 128f;
   private String selectedPkg = "";
   private String selectedLabel = "";
   private EditText activity;
@@ -274,16 +271,8 @@ public final class MainActivity extends Activity {
       x = Math.max(0, Math.min(x, decoded.getWidth() - side));
       y = Math.max(0, Math.min(y, decoded.getHeight() - side));
       Bitmap square = Bitmap.createBitmap(decoded, x, y, side, side);
-      Bitmap scaled = Bitmap.createScaledBitmap(square, CONTENT_SIZE, CONTENT_SIZE, true);
-      Bitmap icon = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888);
-      Canvas canvas = new Canvas(icon);
-      Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-      paint.setShader(new BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-      Path shape = new Path();
-      shape.addRoundRect(new RectF(ICON_MARGIN, ICON_MARGIN, ICON_MARGIN + CONTENT_SIZE, ICON_MARGIN + CONTENT_SIZE), ICON_RADIUS, ICON_RADIUS, Path.Direction.CW);
-      canvas.drawPath(shape, paint);
-      if (scaled != square) scaled.recycle();
-      square.recycle();
+      Bitmap icon = Bitmap.createScaledBitmap(square, ICON_SIZE, ICON_SIZE, true);
+      if (icon != square) square.recycle();
       if (decoded != square && !decoded.isRecycled()) decoded.recycle();
 
       File dir = new File(getFilesDir(), "icons");

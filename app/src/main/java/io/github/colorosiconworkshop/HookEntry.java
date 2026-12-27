@@ -34,33 +34,7 @@ public final class HookEntry extends XposedModule {
 
   @Override public void onPackageReady(@NonNull PackageReadyParam param) {
     if (!"com.android.launcher".equals(param.getPackageName())) return;
-    hookIconLoader(param.getClassLoader());
     hookLauncherResume(param.getClassLoader());
-  }
-
-  private void hookIconLoader(ClassLoader cl) {
-    try {
-      Class<?> logic = Class.forName("com.android.launcher3.icons.OplusLauncherActivityCachingLogic", false, cl);
-      Class<?> bitmapInfo = Class.forName("com.android.launcher3.icons.BitmapInfo", false, cl);
-      Method fromBitmap = bitmapInfo.getDeclaredMethod("fromBitmap", Bitmap.class);
-      fromBitmap.setAccessible(true);
-      Method load = logic.getDeclaredMethod("loadIcon", Context.class, android.content.pm.LauncherActivityInfo.class);
-      hook(load).intercept(chain -> {
-        try {
-          Context context = (Context) chain.getArg(0);
-          android.content.pm.LauncherActivityInfo info = (android.content.pm.LauncherActivityInfo) chain.getArg(1);
-          ComponentName component = info.getComponentName();
-          Bitmap bitmap = loadOverride(context, component);
-          if (bitmap != null) return fromBitmap.invoke(null, bitmap);
-        } catch (Throwable t) {
-          log(Log.WARN, TAG, "icon override failed; use original", t);
-        }
-        return chain.proceed();
-      });
-      log(Log.INFO, TAG, "hooked OplusLauncherActivityCachingLogic.loadIcon");
-    } catch (Throwable t) {
-      log(Log.ERROR, TAG, "icon hook setup failed", t);
-    }
   }
 
   private void hookLauncherResume(ClassLoader cl) {
