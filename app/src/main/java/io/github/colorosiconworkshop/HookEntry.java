@@ -56,7 +56,11 @@ public final class HookEntry extends XposedModule {
               android.content.pm.LauncherActivityInfo info = (android.content.pm.LauncherActivityInfo) chain.getArg(1);
               ComponentName component = info.getComponentName();
               Bitmap bitmap = loadOverride(context, component);
-              if (bitmap != null) return fromBitmap.invoke(null, bitmap);
+              if (bitmap != null) {
+                Object shaped = createSystemShapedIcon(context, cl, bitmap);
+                if (shaped != null) return shaped;
+                return fromBitmap.invoke(null, bitmap);
+              }
             } catch (Throwable t) {
               log(Log.WARN, TAG, "icon override failed; use original", t);
             }
@@ -69,6 +73,24 @@ public final class HookEntry extends XposedModule {
       }
     } catch (Throwable t) {
       log(Log.ERROR, TAG, "icon hook setup failed", t);
+    }
+  }
+
+  private static Object createSystemShapedIcon(Context context, ClassLoader cl, Bitmap bitmap) {
+    try {
+      Class<?> iconsCls = Class.forName("com.android.launcher3.icons.LauncherIcons", false, cl);
+      Object icons = iconsCls.getMethod("obtain", Context.class).invoke(null, context);
+      if (icons == null) return null;
+      try {
+        Drawable drawable = new BitmapDrawable(context.getResources(), bitmap);
+        Method create = iconsCls.getMethod("createBadgedIconBitmap", Drawable.class);
+        return create.invoke(icons, drawable);
+      } finally {
+        try { iconsCls.getMethod("close").invoke(icons); } catch (Throwable ignored) { }
+      }
+    } catch (Throwable t) {
+      Log.w(TAG, "system icon shaping failed; fallback raw bitmap: " + t.getMessage());
+      return null;
     }
   }
 
