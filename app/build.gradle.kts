@@ -3,7 +3,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "io.github.colorosiconworkshop"
     compileSdk = 35
-    defaultConfig { applicationId = "io.github.colorosiconworkshop"; minSdk = 26; targetSdk = 35; versionCode = 12; versionName = "1.2-beta" }
+    defaultConfig { applicationId = "io.github.colorosiconworkshop"; minSdk = 26; targetSdk = 35; versionCode = 15; versionName = "1.2-beta" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildTypes { release { isMinifyEnabled = false } }
     packaging { resources { merges += "META-INF/xposed/*" } }
