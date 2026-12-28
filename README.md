@@ -1,54 +1,17 @@
-# ColorOS 图标工坊
+# ColorOS 图标工坊 1.4-beta-theme-fix
 
-当前发布版本：**v1.2-beta**（包名 `io.github.colorosiconworkshop`）。
+包名 `io.github.colorosiconworkshop`，versionCode 14，minSdk 26，targetSdk 35。现代 libxposed API 102，作用域仅 `com.android.launcher`。这是系统桌面图标模块，不需要给支付宝或其他被换图标的应用勾选作用域。
 
-一个针对 OnePlus / ColorOS 桌面的 LSPosed 模块，用来为已安装应用替换桌面图标。
+## 验证
 
-## 适配环境
+1. 用同一测试证书签名的 1.4 覆盖上次的 1.3，不要清空应用或系统桌面数据。在 LSPosed 确认模块与系统桌面作用域已启用，然后重启桌面进程或手机。首次运行后回到桌面一次，让桌面向工坊登记。
+2. 保持主题商店的图标包开启，先用普通 1×1 支付宝应用图标测试，不要用“扫一扫”等桌面快捷方式。已保存的图标可以先直接检查；需要重新保存时 Activity 留空。工坊保留了旧版的可选 Root 写入及重启桌面功能；未授权 Root 时由桌面模块读取配置。
+3. 返回桌面再打开工坊，选择支付宝。缓存、显示、动态主题处的勾表示成功注册了回调。下方单个应用的回执展示当前这批配置在桌面进程实际走到哪一步。显示图标生成不代表已经在屏幕上看到最终结果。再检查一个未配置应用是否保留主题，并测试清除后恢复。
+4. 如桌面异常，可先在 LSPosed 停用模块后重启手机。要撤销已保存的原生图标文件，先在工坊里清除该应用的自定义图标；不建议清理桌面数据。
 
-以下信息来自本机环境和用户提供的系统桌面包：
+## 实现与测试
 
-- **手机型号**：OnePlus `PLK110`
-- **系统版本**：Android 17（SDK 37）
-- **系统桌面**：`com.android.launcher`，版本 **17.6.4**（versionCode `170060004`，compileSdk 37）
-- **显示分辨率**：1272×2631，560 dpi
-- **模块包名**：`io.github.colorosiconworkshop`
-- **适配目标**：ColorOS 桌面图标目录 `/data/oplus/uxicons/choose/<包名>.png`
-- **LSPosed 作用域**：`com.android.launcher`
-- **Xposed API**：libxposed API 102
-
-> 当前适配和验证目标为上述设备与桌面版本，其他 OnePlus / OPPO 机型和桌面版本尚未验证。
-
-## 功能
-
-- 自动读取手机可启动应用列表，显示应用图标，支持按应用名称或包名搜索
-- 选择本地图片后进入内置裁剪页：拖动、双指缩放、滑块缩放
-- 输出 512×512 方形图标，由桌面按系统原生规则渲染
-- Root 模式：写入 `/data/oplus/uxicons/choose/<包名>.png`，随后自动重启桌面进程
-- 无 Root 时回退到 LSPosed Hook，由桌面进程写入图标并触发刷新
-- 支持清除已设置的自定义图标
-
-## 安装与权限
-
-1. 安装 APK，并安装/启用支持 **libxposed API 102** 的 LSPosed。
-2. 在 LSPosed 中启用 **ColorOS 图标工坊**，作用域勾选 `com.android.launcher`。
-3. 给模块授予 Root 权限（Magisk / KernelSU / APatch 弹窗允许）。
-4. 重启桌面后打开模块使用。
-
-## 使用
-
-1. 点「选择手机应用」，通过搜索选择目标应用。
-2. 点「选择图标图片」，选一张本地图片。
-3. 进入裁剪页，拖动、双指或滑块缩放，确认白色圆角框内的区域。
-4. 保存后，模块会优先通过 Root 写入图标并重启桌面；Root 不可用时自动回退到 LSPosed Hook。
-5. 需要恢复原图标时，选中对应应用并点「清除该应用自定义图标」。
-
-## 命名规则
-
-- 应用包名：`io.github.colorosiconworkshop`
-- 采用 GitHub 常用的反向域名形式 `io.github.<项目名>`，全小写、无空格，符合 Android 包名和 GitHub 仓库命名规范
-- 项目名：`ColorOS-Icon-Workshop`
-
-## 说明
-
-模块只修改 `/data/oplus/uxicons/choose` 下的自定义图标文件，不修改系统分区或桌面 APK。快捷方式、文件夹预览、主题/深色图标等特殊场景可能仍使用原图标。
+- `IconCallbacks` 使用真实 `XposedInterface.Chain.getArgs(): List<Object>`。按应用组件、包名的顺序匹配；在 `loadIcon` 和 `ItemInfoWithIcon.newIcon` 两处构造新的 BitmapInfo，保留原尺寸、用户、角标和停用状态。只对同一组件刚生成的同一个 Drawable 拒绝 `applyFancyIcon` 接管。单独保留 `getMorphIconDrawable` 大图标路径。
+- `IconStore` 在后台读取配置索引，配置版本变化后更新。有配置但模块图片不可读时可回退为 ColorOS 已选的 PNG。配置正常且为空时不再使用残留 PNG。`IconProvider` 限本应用和系统桌面调用。
+- 本次手机 Ubuntu 构建使用 JDK 17、Android 35 API、libxposed-api 102（仅编译期）、D8、aapt2（Android 34 平台资源表）、zipalign 和 apksigner。`bash build-local.sh` 提供同样的本地离线编译、JVM 测试和未签名 APK 打包流程，依赖及参数见脚本开头；也保留了原 Gradle 工程。需自行使用自己的 Android 签名证书签名，源码包不含测试私钥。
+- `host-tests` 使用真实 libxposed 接口和简化的 Android/桌面替身，在 JVM 上检查 35 项条件（含旧缓存、成功读取既有文件、参数异常、组件别名、回退、主题、清除）。不等价于 LSPosed 实机加载、真实图片解码或视觉测试。

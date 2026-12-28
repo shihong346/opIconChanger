@@ -1,4 +1,4 @@
-package io.github.colorosiconworkshop;
+package io.eta.iconchanger;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
   private String selectedPkg = "";
   private String selectedLabel = "";
   private EditText activity;
-  private TextView appInfo, status, rootStatus;
+  private TextView appInfo, status, rootStatus, hookStatus;
   private Uri pendingUri;
 
   private static final class AppEntry {
@@ -62,15 +62,19 @@ public final class MainActivity extends Activity {
     root.setPadding(32,32,32,32);
     root.setOrientation(LinearLayout.VERTICAL);
     TextView title = new TextView(this);
-    title.setText("ColorOS 图标工坊");
+    title.setText("ColorOS 图标工坊 · 1.4");
     title.setTextSize(22);
     root.addView(title);
     rootStatus = new TextView(this);
     rootStatus.setText("Root 权限：检测中…");
     rootStatus.setPadding(0, 8, 0, 8);
     root.addView(rootStatus);
+    hookStatus = new TextView(this);
+    hookStatus.setPadding(0, 0, 0, 8);
+    root.addView(hookStatus);
+    updateHookStatus();
     TextView hint = new TextView(this);
-    hint.setText("从手机已安装应用中搜索并选择一个，再选择本地图片作为新图标。保存后返回桌面或重启桌面生效。");
+    hint.setText("选择应用和图片，保存后返回桌面。再次选择应用可查看图标处理进度。");
     root.addView(hint);
     Button chooseApp = new Button(this);
     chooseApp.setText("选择手机应用");
@@ -100,10 +104,16 @@ public final class MainActivity extends Activity {
       if (selectedPkg.isEmpty()) { status.setText("请先选择应用"); return; }
       String p = selectedPkg;
       String k = key();
-      SharedPreferences prefs = getSharedPreferences("icon_workshop", 0);
+      SharedPreferences prefs = getSharedPreferences("eta_iconchanger", 0);
       SharedPreferences.Editor e = prefs.edit();
       long gen = prefs.getLong("generation", 0) + 1;
-      e.remove(k).remove(p).remove("pending:" + p);
+      if (!k.equals(p)) {
+        e.remove(k).putLong("generation", gen).apply();
+        notifyLauncher(this, p);
+        status.setText("已清除单独设置的 Activity 图标，返回桌面后刷新。");
+        return;
+      }
+      e.remove(p).remove("pending:" + p);
       e.putString("clear:" + p, String.valueOf(gen));
       e.putLong("generation", gen);
       e.apply();
@@ -114,7 +124,9 @@ public final class MainActivity extends Activity {
         if (rootResult.ok) {
           RootUtil.Result clear = RootUtil.clearIcon(p);
           if (clear.ok) {
-            prefs.edit().remove("clear:" + p).remove("pending:" + p).apply();
+            if (String.valueOf(gen).equals(prefs.getString("clear:" + p, null))) {
+              prefs.edit().remove("clear:" + p).apply();
+            }
             RootUtil.restartLauncher();
             runOnUiThread(() -> status.setText("已通过 Root 清除图标并重启桌面。"));
             return;
@@ -122,16 +134,45 @@ public final class MainActivity extends Activity {
         }
         notifyLauncher(MainActivity.this, p);
         runOnUiThread(() -> status.setText("Root 不可用；已交给 LSPosed 桌面进程处理，返回桌面后生效。"));
-      }, "icon-workshop-root-clear").start();
+      }, "eta-root-clear").start();
     });
     status = new TextView(this);
     status.setPadding(0,24,0,0);
     root.addView(status);
-    setContentView(root);
+    ScrollView scroll = new ScrollView(this);
+    scroll.addView(root);
+    setContentView(scroll);
     new Thread(() -> {
       RootUtil.Result r = RootUtil.checkRoot();
       runOnUiThread(() -> rootStatus.setText(r.ok ? "Root 权限：可用（更改图标后会自动重启桌面）" : "Root 权限：不可用，将回退到 LSPosed Hook"));
-    }, "icon-workshop-root-check").start();
+    }, "eta-root-check").start();
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    updateHookStatus();
+  }
+
+  private void updateHookStatus() {
+    if (hookStatus == null) return;
+    SharedPreferences prefs = getSharedPreferences("eta_iconchanger", 0);
+    long age = System.currentTimeMillis() - prefs.getLong("hook_ts14", 0);
+    if (age < 0 || age > 10 * 60 * 1000L) {
+      hookStatus.setText("未收到 1.4 的桌面回执。请确认 LSPosed 已勾选系统桌面（com.android.launcher），重启桌面后再查看。");
+      return;
+    }
+    int flags = prefs.getInt("hook_flags14", 0);
+    String summary = "桌面已加载 1.4 · 缓存" + ((flags & 1) != 0 ? "✓" : "×")
+        + " 显示" + ((flags & 2) != 0 ? "✓" : "×") + " 动态主题" + ((flags & 4) != 0 ? "✓" : "×");
+    if (!selectedPkg.isEmpty()) {
+      String k = "hit14:" + selectedPkg;
+      int stage = prefs.getLong(k, -1) == prefs.getLong("generation", 0) ? prefs.getInt(k + ":stage", 0) : 0;
+      String detail = stage == 4 ? "已生成自定义显示图标" : stage == 3 ? "已生成自定义大图标"
+          : stage == 2 ? "已替换加载结果，尚未收到显示回执" : stage == 1 ? "已找到配置，但图片读取失败"
+          : prefs.contains(selectedPkg) || prefs.contains(key()) ? "已配置，尚未收到图标回执" : "未配置应用图标";
+      summary += "\n" + selectedLabel + "：" + detail;
+    }
+    hookStatus.setText(summary);
   }
 
   private void showAppPicker() {
@@ -142,7 +183,7 @@ public final class MainActivity extends Activity {
         if (apps.isEmpty()) { status.setText("没有检测到可启动的应用"); return; }
         showAppDialog(apps);
       });
-    }, "icon-workshop-app-list").start();
+    }, "eta-app-list").start();
   }
 
   private void showAppDialog(List<AppEntry> apps) {
@@ -167,9 +208,11 @@ public final class MainActivity extends Activity {
     list.setOnItemClickListener((parent, view, position, id) -> {
       if (position < 0 || position >= filtered.size()) return;
       AppEntry entry = filtered.get(position);
+      if (!entry.pkg.equals(selectedPkg)) activity.setText("");
       selectedLabel = entry.label;
       selectedPkg = entry.pkg;
       appInfo.setText("已选择：" + selectedLabel + "\n包名：" + selectedPkg);
+      updateHookStatus();
       status.setText("");
       dialog.dismiss();
     });
@@ -283,36 +326,37 @@ public final class MainActivity extends Activity {
       }
       icon.recycle();
 
-      SharedPreferences prefs = getSharedPreferences("icon_workshop", 0);
+      SharedPreferences prefs = getSharedPreferences("eta_iconchanger", 0);
       long gen = prefs.getLong("generation", 0) + 1;
       SharedPreferences.Editor e = prefs.edit();
       e.putString(key(), out.getAbsolutePath());
       e.putLong("generation", gen);
       String p = selectedPkg;
       if (activity.getText().toString().trim().isEmpty()) {
+        e.remove("clear:" + p);
         e.putString(p, out.getAbsolutePath());
         e.putString("pending:" + p, String.valueOf(gen));
-      } else {
-        e.remove("pending:" + p);
       }
       e.apply();
+      updateHookStatus();
       notifyLauncher(this, p);
       if (activity.getText().toString().trim().isEmpty()) {
         status.setText("已保存：" + selectedLabel + "，正在重载桌面…");
         final String savedPng = out.getAbsolutePath();
         new Thread(() -> {
           RootUtil.Result rootResult = RootUtil.checkRoot();
-          if (rootResult.ok) {
+          if (rootResult.ok && String.valueOf(gen).equals(prefs.getString("pending:" + p, null))) {
             RootUtil.Result write = RootUtil.writeIcon(p, savedPng);
-            if (write.ok) {
+            if (write.ok && String.valueOf(gen).equals(prefs.getString("pending:" + p, null))) {
               prefs.edit().remove("pending:" + p).apply();
-              RootUtil.restartLauncher();
-              runOnUiThread(() -> status.setText("已通过 Root 写入图标并重启桌面：" + selectedLabel));
-              return;
             }
+            RootUtil.Result restart = RootUtil.restartLauncher();
+            runOnUiThread(() -> status.setText(restart.ok
+                ? "已保存并请求重启桌面。返回后请查看上方回执。" : "已保存，请手动重启桌面。"));
+            return;
           }
-          runOnUiThread(() -> status.setText("已保存；Root 不可用，已交给 LSPosed 桌面进程处理。返回桌面后生效。"));
-        }, "icon-workshop-root-apply").start();
+          runOnUiThread(() -> status.setText("已保存，返回桌面后再来查看回执。"));
+        }, "eta-root-apply").start();
       } else {
         status.setText("已保存（Activity 单独图标）。需启用 LSPosed 作用域并重启桌面。");
       }
@@ -324,6 +368,7 @@ public final class MainActivity extends Activity {
   private static void notifyLauncher(Context ctx, String p) {
     try {
       Intent intent = new Intent("com.oplus.uxdesign.action.ICON_UPDATED");
+      intent.setPackage("com.android.launcher");
       ArrayList<String> list = new ArrayList<>();
       list.add(p);
       intent.putStringArrayListExtra("android.intent.extra.PACKAGES", list);

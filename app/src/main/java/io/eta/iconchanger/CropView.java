@@ -1,4 +1,4 @@
-package io.github.colorosiconworkshop;
+package io.eta.iconchanger;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -118,11 +118,13 @@ final class CropView extends View {
     canvas.drawBitmap(bitmap, matrix, bitmapPaint);
 
     float w = getWidth(), h = getHeight();
-    canvas.drawRect(0, 0, w, frame.top, dimPaint);
-    canvas.drawRect(0, frame.bottom, w, h, dimPaint);
-    canvas.drawRect(0, frame.top, frame.left, frame.bottom, dimPaint);
-    canvas.drawRect(frame.right, frame.top, w, frame.bottom, dimPaint);
-    canvas.drawRect(frame, borderPaint);
+    float radius = frame.width() * 0.25f;
+    dimPath.reset();
+    dimPath.setFillType(Path.FillType.EVEN_ODD);
+    dimPath.addRect(0, 0, w, h, Path.Direction.CW);
+    dimPath.addRoundRect(frame, radius, radius, Path.Direction.CW);
+    canvas.drawPath(dimPath, dimPaint);
+    canvas.drawRoundRect(frame, radius, radius, borderPaint);
   }
 
   int[] cropRect() {

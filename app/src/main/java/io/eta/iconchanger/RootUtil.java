@@ -1,4 +1,4 @@
-package io.github.colorosiconworkshop;
+package io.eta.iconchanger;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -50,23 +50,30 @@ final class RootUtil {
   }
 
   static Result writeIcon(String pkg, String sourcePng) {
+    if (!IconKeys.validPackage(pkg)) return new Result(false, "Invalid package");
     FileTargets t = targets(pkg);
+    String marker = "/data/oplus/uxicons/choose/eta_refresh.txt";
     String cmd = "mkdir -p " + quote("/data/oplus/uxicons/choose") +
         " && cp " + quote(sourcePng) + " " + quote(t.png) +
         " && chmod 644 " + quote(t.png) +
-        " && rm -f " + quote(t.cfg);
+        " && rm -f " + quote(t.cfg) +
+        " && echo " + quote(pkg) + " >> " + quote(marker) +
+        " && chmod 644 " + quote(marker);
     return exec(cmd);
   }
 
   static Result clearIcon(String pkg) {
+    if (!IconKeys.validPackage(pkg)) return new Result(false, "Invalid package");
     FileTargets t = targets(pkg);
-    return exec("rm -f " + quote(t.png) + " " + quote(t.cfg));
+    String marker = "/data/oplus/uxicons/choose/eta_refresh.txt";
+    return exec("rm -f " + quote(t.png) + " " + quote(t.cfg) +
+        " && echo " + quote(pkg) + " >> " + quote(marker) +
+        " && chmod 644 " + quote(marker));
   }
 
-  /** Force-stop installed launcher packages and start the home screen again. */
+  /** Restart only the launcher this module supports. */
   static Result restartLauncher() {
-    String cmd = "am force-stop com.android.launcher; " +
-        "am force-stop com.oppo.launcher; " +
+    String cmd = "am force-stop com.android.launcher && " +
         "sleep 0.6; " +
         "am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1";
     return exec(cmd);

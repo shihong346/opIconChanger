@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.colorosiconworkshop" android:versionCode="19" android:versionName="1.2-beta">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
   <queries>
     <intent>
@@ -7,8 +7,8 @@
     </intent>
   </queries>
   <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="ColorOS 图标工坊">
-    <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
-    <activity android:name=".CropActivity" android:exported="false" />
-    <provider android:name=".IconProvider" android:authorities="io.github.colorosiconworkshop.icons" android:exported="true" />
+    <activity android:name="io.eta.iconchanger.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+    <activity android:name="io.eta.iconchanger.CropActivity" android:exported="false" />
+    <provider android:name="io.eta.iconchanger.IconProvider" android:authorities="io.eta.iconchanger.icons" android:exported="true" />
   </application>
 </manifest>

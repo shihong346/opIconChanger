@@ -1,4 +1,4 @@
-package io.github.colorosiconworkshop;
+package io.eta.iconchanger;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -38,7 +38,7 @@ public final class CropActivity extends Activity {
     root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(24, 16, 24, 16);
     TextView hint = new TextView(this);
-    hint.setText("拖动图片调整位置，双指或下方滑块缩放。白色方框内为最终图标区域（输出方形图标）。");
+    hint.setText("拖动图片调整位置，双指或下方滑块缩放。白色方框内为最终图标区域。");
     root.addView(hint);
     cropView = new CropView(this);
     root.addView(cropView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

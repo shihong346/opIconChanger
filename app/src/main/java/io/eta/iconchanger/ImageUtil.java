@@ -1,4 +1,4 @@
-package io.github.colorosiconworkshop;
+package io.eta.iconchanger;
 
 import android.content.ContentResolver;
 import android.graphics.Bitmap;
